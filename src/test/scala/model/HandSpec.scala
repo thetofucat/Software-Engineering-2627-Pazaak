@@ -1,49 +1,53 @@
 package model
 
+import model.CardType.{Minus, Plus}
+import org.scalatest.matchers.should.Matchers
 import org.scalatest.wordspec.AnyWordSpec
-import org.scalatest.matchers.should.Matchers.*
-import model.CardType.*
 
-class HandSpec extends AnyWordSpec {
-  "A Hand" when {
-    "empty" should {
+class HandSpec extends AnyWordSpec with Matchers {
+
+  "A Hand" should {
+    "start empty by default" in {
       val hand = Hand()
 
-      "have size 0" in {
-        hand.size shouldEqual 0
-      }
-
-      "have an empty string representation" in {
-        hand.toString shouldEqual ""
-      }
-
-      "allow adding a card" in {
-        val card = Card(3, Plus)
-        val newHand = hand.addCard(card)
-        newHand.size shouldEqual 1
-        newHand.cards shouldEqual Vector(card)
-      }
+      hand.size.shouldEqual(0)
+      hand.isEmpty.shouldEqual(true)
+      hand.cards.shouldEqual(List.empty)
+      hand.toString.shouldEqual("")
     }
 
-    "containing cards" should {
+    "expose size, cards, and formatted string for a list of cards" in {
       val c1 = Card(3, Plus)
-      val c2 = Card(1, Minus)
-      val hand = Hand(Vector(c1, c2))
+      val c2 = Card(-1, Minus)
+      val hand = Hand(List(c1, c2))
 
-      "return correct size" in {
-        hand.size shouldEqual 2
-      }
+      hand.size.shouldEqual(2)
+      hand.isEmpty.shouldEqual(false)
+      hand.cards.shouldEqual(List(c1, c2))
+      hand.toString.shouldEqual(s"${c1.toString} ${c2.toString}")
+    }
 
-      "format cards as a space-separated string" in {
-        hand.toString shouldEqual "+3 -1"
-      }
+    "add a card immutably via add and addCard" in {
+      val c1 = Card(3, Plus)
+      val c2 = Card(-1, Minus)
+      val initial = Hand(List(c1))
+      val updated = initial.add(c2)
 
-      "allow removing a card by index" in {
-        val (removed, remainingHand) = hand.remove(0)
-        removed shouldEqual c1
-        remainingHand.size shouldEqual 1
-        remainingHand.cards shouldEqual Vector(c2)
-      }
+      initial.size.shouldEqual(1)
+      updated.cards.shouldEqual(List(c1, c2))
+      updated.addCard(c1).cards.shouldEqual(List(c1, c2, c1))
+    }
+
+    "remove a card by index and return both the removed card and remaining hand" in {
+      val c1 = Card(3, Plus)
+      val c2 = Card(-1, Minus)
+      val hand = Hand(List(c1, c2))
+
+      val (removed, remainingHand) = hand.remove(0)
+
+      removed.shouldEqual(c1)
+      remainingHand.size.shouldEqual(1)
+      remainingHand.cards.shouldEqual(List(c2))
     }
   }
 }

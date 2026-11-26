@@ -1,43 +1,25 @@
 package model
 
+import org.scalatest.matchers.should.Matchers
 import org.scalatest.wordspec.AnyWordSpec
-import org.scalatest.matchers.should.Matchers.*
-import model.CardType.*
 
-class FieldSpec extends AnyWordSpec {
-  "A Field" when {
-    "empty" should {
-      val field = Field()
+class FieldSpec extends AnyWordSpec with Matchers {
 
-      "have a sum of 0" in {
-        field.sum shouldEqual 0
-      }
+  "A Field" should {
+    "render both players with sets won and score" in {
+      val p1 = Player(name = "Alice", setsWon = 1, score = 18)
+      val p2 = Player(name = "Bob", setsWon = 2, score = 20)
+      val field = Field(p1, p2)
 
-      "have a formatted string representation with sum 0" in {
-        field.toString shouldEqual "Spielfeld (Summe: 0): "
-      }
-
-      "allow adding a card" in {
-        val card = Card(5, Main)
-        val newField = field.addCard(card)
-        newField.sum shouldEqual 5
-        newField.cards shouldEqual Vector(card)
-      }
+      field.render.shouldEqual("Alice (1/3, Score: 18) VS Bob (2/3, Score: 20)")
     }
 
-    "containing multiple cards" should {
-      val c1 = Card(6, Main)
-      val c2 = Card(3, Plus)
-      val c3 = Card(2, Minus)
-      val field = Field(Vector(c1, c2, c3))
+    "default setsWon and score to 0 when creating players with only names" in {
+      val p1 = Player("Player 1")
+      val p2 = Player("Player 2")
+      val field = Field(p1, p2)
 
-      "calculate the sum correctly" in {
-        field.sum shouldEqual 7
-      }
-
-      "format the output with sum and cards" in {
-        field.toString shouldEqual "Spielfeld (Summe: 7): 6 +3 -2"
-      }
+      field.render.shouldEqual("Player 1 (0/3, Score: 0) VS Player 2 (0/3, Score: 0)")
     }
   }
 }

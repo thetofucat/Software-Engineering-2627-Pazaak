@@ -1,3 +1,5 @@
+package model
+
 def drawEmptyPazaakBoard(): String = {
   s"""+---------------------------------------+   +---------------------------------------+
      || PLAYER 1                              |   | PLAYER 2                              |
@@ -13,6 +15,6 @@ def drawEmptyPazaakBoard(): String = {
      |+---------------------------------------+   +---------------------------------------+""".stripMargin
 }
 
-@main def run(): Unit = {
+@main def runGame(): Unit = {
   println(drawEmptyPazaakBoard())
 }
