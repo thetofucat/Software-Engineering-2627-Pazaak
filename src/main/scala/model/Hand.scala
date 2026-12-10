@@ -1,18 +1,18 @@
 package model
 
-case class Hand(cards: List[Card] = List.empty) {
+case class Hand(cards: List[Card] = List.empty):
   def size: Int = cards.length
 
   def add(card: Card): Hand = Hand(cards :+ card)
-  def addCard(card: Card): Hand = add(card) // supporting both method names
+  def addCard(card: Card): Hand = add(card)
 
-  def remove(index: Int): (Card, Hand) = {
-    val card = cards(index)
-    val newCards = cards.patch(index, Nil, 1)
-    (card, Hand(newCards))
-  }
+  def playCard(index: Int): Option[(Card, Hand)] =
+    if index >= 0 && index < cards.length then
+      val card = cards(index)
+      val remaining = cards.patch(index, Nil, 1)
+      Some((card, Hand(remaining)))
+    else None
 
   def isEmpty: Boolean = cards.isEmpty
 
   override def toString: String = cards.map(_.toString).mkString(" ")
-}

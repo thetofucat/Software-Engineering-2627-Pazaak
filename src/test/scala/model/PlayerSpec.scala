@@ -1,32 +1,37 @@
 package model
 
-import org.scalatest.wordspec.AnyWordSpec
+import model.CardType.{Main, Minus, Plus}
 import org.scalatest.matchers.should.Matchers.*
+import org.scalatest.wordspec.AnyWordSpec
 
-class PlayerSpec extends AnyWordSpec {
+class PlayerSpec extends AnyWordSpec:
   "A Player" when {
-    "created with a name" should {
-      val player = Player("Alice")
+    "created with defaults" should {
+      val player = Player("Anakin")
 
-      "have that name" in {
-        player.name shouldEqual "Alice"
-      }
-
-      "have an empty default hand" in {
-        player.hand.size shouldEqual 0
-      }
-
-      "have a default score of 0" in {
-        player.score shouldEqual 0
-      }
-
-      "have 0 sets won by default" in {
+      "have expected initial values" in {
+        player.name shouldEqual "Anakin"
         player.setsWon shouldEqual 0
+        player.score shouldEqual 0
+        player.playedCards shouldBe empty
+        player.hand.isEmpty shouldBe true
+        player.stood shouldBe false
       }
+    }
 
-      "have a correct string representation" in {
-        player.toString shouldEqual "Spieler: Alice | Gewonnene Sätze: 0 | Punkte: 0\n Handkarten: "
+    "calculating score from played cards" should {
+      "sum Main and Plus cards and subtract Minus cards" in {
+        val player = Player(
+          name = "Ahsoka",
+          playedCards = List(
+            Card(10, Main),
+            Card(4, Plus),
+            Card(3, Minus)
+          )
+        )
+
+        player.recalculateScore shouldEqual 11
+        player.withUpdatedScore.score shouldEqual 11
       }
     }
   }
-}

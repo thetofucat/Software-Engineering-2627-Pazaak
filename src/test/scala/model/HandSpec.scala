@@ -38,16 +38,19 @@ class HandSpec extends AnyWordSpec with Matchers {
       updated.addCard(c1).cards.shouldEqual(List(c1, c2, c1))
     }
 
-    "remove a card by index and return both the removed card and remaining hand" in {
+    "play a card by index and return both the played card and remaining hand" in {
       val c1 = Card(3, Plus)
-      val c2 = Card(-1, Minus)
+      val c2 = Card(1, Minus)
       val hand = Hand(List(c1, c2))
 
-      val (removed, remainingHand) = hand.remove(0)
+      hand.playCard(0) should be(Some((c1, Hand(List(c2)))))
+    }
 
-      removed.shouldEqual(c1)
-      remainingHand.size.shouldEqual(1)
-      remainingHand.cards.shouldEqual(List(c2))
+    "return None when playing a card with an out-of-range index" in {
+      val hand = Hand(List(Card(3, Plus)))
+
+      hand.playCard(-1) should be(None)
+      hand.playCard(1) should be(None)
     }
   }
 }
