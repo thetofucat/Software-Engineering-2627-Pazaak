@@ -1,36 +1,22 @@
-package view
+package model
 
 import model.*
+
 import scala.io.StdIn.readLine
 import scala.util.Random
 
-// This file is the TUI (Text User Interface) — the ONLY part of the program that talks
-// to the outside world (printing and reading input).
-//
-// FP vs Java — the key architectural idea here is "functional core, imperative shell":
-//   * The `model` package is PURE: no printing, no reading, no mutation. Given the same
-//     GameState and action, it always returns the same new GameState.
-//   * This `TextUI` object is the thin IMPURE shell that renders the state and reads
-//     commands, then calls back into the pure core.
-// In OO Java, I/O and game logic tend to be mixed together inside one class, which makes
-// the logic hard to test. Here the logic (`step`, `beginTurn`, ...) is 100% testable
-// without a console — that's why we have 100% coverage with no special mocking.
+
 object TextUI:
-  // Named constants instead of "magic numbers" scattered through the code.
+
   private val TargetScore = 20
   private val SetsToWin   = 3
 
-  // ---- Rendering ---------------------------------------------------------
 
-  // FP vs Java: a PURE function — takes a GameState and returns a String.
-  // It does NOT print. In Java this might be a method that System.out.println's the board
-  // directly; here it just builds the text, so it can be unit-tested and reused.
   def renderBoard(state: GameState): String =
     val active  = state.currentPlayer
-    // `if/else` as an expression (returns a value), not a statement.
     val warning = if active.score > TargetScore then " [OVER 20 - play a '-' card or bust!]" else ""
     val info    = if state.lastMessage.nonEmpty then s"Info: ${state.lastMessage}\n" else ""
-    // Triple-quoted multiline string + `.stripMargin`: each line starts with `|` which is
+    // Each line starts with `|` which is
     // removed. The `|` is only a source-code marker, not part of the output.
     s"""|=== Set ${state.setNumber} | Active: ${active.name}$warning ===
         |${playerLine(state.player1)}
@@ -43,25 +29,18 @@ object TextUI:
   private def playerLine(p: Player): String =
     s"${p.name} | Sets: ${p.setsWon}/$SetsToWin | Score: ${p.score} | Stood: ${p.stood}"
 
-  // ---- Turn lifecycle -----------------------------------------------------
 
-  // FP vs Java: pure state transition — returns a NEW GameState, mutates nothing.
-  // In Java this would be `void drawCard()` that changes fields on `this`.
-  // `rng` is injected as a parameter (with a default) so tests can pass a seeded Random
-  // and make the "randomness" deterministic.
   def beginTurn(state: GameState, prefix: String = "", rng: Random = new Random()): GameState =
     val active = state.currentPlayer
-    if active.stood then state            // already stood → nothing to do, return as-is
+    if active.stood then state
     else
       val drawn   = MainDeck.draw(rng)
-      // Immutable updates: `copy(...)` + `:+` build new values; nothing is changed in place.
       val updated = active.copy(playedCards = active.playedCards :+ drawn).withUpdatedScore
       val message = s"${withPrefix(prefix)}${active.name} drew $drawn (score: ${updated.score})."
       state.withUpdatedCurrentPlayer(updated).copy(lastMessage = message)
 
   def startNextSet(state: GameState, rng: Random = new Random()): GameState =
     val nextSetNum = state.setNumber + 1
-    // Alternate who opens the set: odd sets → player 1, even sets → player 2.
     val starting   = if nextSetNum % 2 == 1 then 1 else 2
     val fresh = state.copy(
       player1      = reset(state.player1),
@@ -77,20 +56,15 @@ object TextUI:
 
   // ---- Player actions ------------------------------------------------------
 
-  // THE CORE OF THE GAME. A pure function: (GameState, PlayerAction) => GameState.
-  // This is the whole rulebook expressed as pattern matching over the action.
-  // FP vs Java: in OO you might implement each action as a method that mutates the game;
-  // here every case simply produces a new state — easier to reason about and to test.
   def step(state: GameState, action: PlayerAction, rng: Random = new Random()): GameState =
     val active     = state.currentPlayer
-    val otherIndex = if state.activePlayer == 1 then 2 else 1
+    val otherPlayer = if state.activePlayer == 1 then 2 else 1
 
     action match
       case PlayerAction.Quit =>
         state.copy(status = GameStatus.MatchFinished(None), lastMessage = "Game quit.")
 
       case PlayerAction.PlayCard(idx) =>
-        // `playCard` returns Option; matching on it handles valid vs invalid explicitly.
         active.hand.playCard(idx) match
           case Some((card, remainingHand)) =>
             val updated = active
@@ -103,12 +77,12 @@ object TextUI:
 
       case PlayerAction.Stand =>
         // Over 20 = bust (opponent wins); otherwise stand normally.
-        if active.score > TargetScore then bust(state, active, otherIndex)
+        if active.score > TargetScore then bust(state, active, otherPlayer)
         else stand(state, active, rng)
 
       case PlayerAction.EndTurn =>
         // Over 20 = bust (opponent wins); otherwise pass the turn.
-        if active.score > TargetScore then bust(state, active, otherIndex)
+        if active.score > TargetScore then bust(state, active, otherPlayer)
         else endTurn(state, active, rng)
 
   // ---- Action implementations ----------------------------------------------
@@ -120,7 +94,7 @@ object TextUI:
     else beginTurn(nextState.switchTurn, s"${active.name} stands at ${active.score}.", rng)
 
   private def endTurn(state: GameState, active: Player, rng: Random): GameState =
-    // Once a player stands, the other keeps drawing until they stand or bust;
+    // Once a player stands, the other keeps drawing until they stand or bust,
     // otherwise the turn simply passes to the opponent.
     val next = if state.player1.stood || state.player2.stood then state else state.switchTurn
     beginTurn(next, s"${active.name} ended turn.", rng)
@@ -131,8 +105,6 @@ object TextUI:
   private def resolveByScore(state: GameState): GameState =
     val p1 = state.player1
     val p2 = state.player2
-    // `(winner, reason)` is a tuple — Scala's lightweight way to return two values at once
-    // (Java would need a small class or an out-parameter).
     val (winner, reason) =
       if p1.score > p2.score then (Some(1), s"${p1.name} wins the set (${p1.score} vs ${p2.score})!")
       else if p2.score > p1.score then (Some(2), s"${p2.name} wins the set (${p2.score} vs ${p1.score})!")
@@ -142,7 +114,6 @@ object TextUI:
   // ---- Set resolution ------------------------------------------------------
 
   private def resolveSetWinner(state: GameState, winnerIndex: Option[Int], reason: String): GameState =
-    // Pattern matching on Option: Some(1), Some(2), or None (a tie).
     val (p1, p2, winnerName) = winnerIndex match
       case Some(1) =>
         val updated = state.player1.copy(setsWon = state.player1.setsWon + 1)
@@ -162,13 +133,9 @@ object TextUI:
 
   // ---- Interactive loop ----------------------------------------------------
 
-  // FP vs Java: recursion (with @tailrec) replaces a `while` loop.
-  // `@annotation.tailrec` guarantees the compiler turns this recursion into an efficient
-  // loop — so it won't overflow the stack, but you still write it declaratively.
-  // This is the ONLY method (besides runGame) with side effects: it prints and reads.
   @annotation.tailrec
   def loop(state: GameState): Unit =
-    println(renderBoard(state))          // side effect: print the pure render output
+    println(renderBoard(state))          
     state.status match
       case GameStatus.MatchFinished(winner) =>
         println(s"Match finished! Winner: ${winner.getOrElse("None")}")
@@ -177,8 +144,6 @@ object TextUI:
         loop(startNextSet(state))        // tail call: start the next set and continue
       case GameStatus.InProgress =>
         print("> ")
-        // `Option(readLine())` — readLine can be null at end-of-input, so wrap it in
-        // Option and default to "quit". `parse` returns Option, matched below.
         PlayerAction.parse(Option(readLine()).getOrElse("quit")) match
           case Some(action) => loop(step(state, action))   // valid command → apply it
           case None         => loop(state.copy(lastMessage = "Unknown command. Try: play 1, end, stand, quit"))
