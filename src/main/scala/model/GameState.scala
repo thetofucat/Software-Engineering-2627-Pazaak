@@ -1,13 +1,13 @@
 package model
 
 
-enum GameStatus:
+enum GameStatus: //model: it should be saved/loaded
   case InProgress
   case SetFinished(winnerName: Option[String], reason: String)
   case MatchFinished(winnerName: Option[String])
 
 
-case class GameState(
+case class GameState( //model: should be saved
                       player1: Player,
                       player2: Player,
                       activePlayer: Int = 1,

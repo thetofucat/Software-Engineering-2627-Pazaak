@@ -1,13 +1,9 @@
-package model
+package view
 
+import controller.PlayerAction
+import controller.PlayerAction.*
 
-enum PlayerAction:
-  case EndTurn
-  case PlayCard(handIndex: Int)
-  case Stand
-  case Quit
-
-object PlayerAction:
+object PlayerActionView:
   def parse(input: String): Option[PlayerAction] =
     input.trim.toLowerCase.split("\\s+").toList match
       case List("end") | List("pass") | List("e") => Some(EndTurn)
