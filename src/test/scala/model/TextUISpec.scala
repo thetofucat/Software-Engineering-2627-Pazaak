@@ -4,6 +4,7 @@ import model.*
 import model.CardType.{Main, Minus}
 import org.scalatest.matchers.should.Matchers.*
 import org.scalatest.wordspec.AnyWordSpec
+import java.io.{ByteArrayOutputStream, PrintStream, StringReader}
 import scala.util.Random
 
 class TextUISpec extends AnyWordSpec:
@@ -119,6 +120,148 @@ class TextUISpec extends AnyWordSpec:
         nextSet.activePlayer shouldEqual 2
         nextSet.player2.stood shouldBe false
         nextSet.player2.playedCards should have size 1
+      }
+
+      "give the opening turn back to player 1 after an even-numbered set" in {
+        val p1 = Player("P1", playedCards = List(Card(10, Main)), stood = true).withUpdatedScore
+        val p2 = Player("P2", playedCards = List(Card(8, Main)), stood = true).withUpdatedScore
+        val state = GameState(p1, p2, setNumber = 2)
+
+        val nextSet = TextUI.startNextSet(state, new Random(42))
+
+        nextSet.setNumber shouldEqual 3
+        nextSet.activePlayer shouldEqual 1
+      }
+    }
+
+    "using default Random arguments" should {
+      "draw a card in beginTurn without an explicit Random" in {
+        val state = GameState(Player("P1"), Player("P2"))
+
+        val next = TextUI.beginTurn(state)
+
+        next.player1.playedCards should have size 1
+      }
+
+      "process an action in step without an explicit Random" in {
+        val state = GameState(Player("P1"), Player("P2"))
+
+        val next = TextUI.step(state, PlayerAction.Quit)
+
+        next.status shouldEqual GameStatus.MatchFinished(None)
+      }
+
+      "start the next set without an explicit Random" in {
+        val state = GameState(Player("P1"), Player("P2"), setNumber = 1)
+
+        val next = TextUI.startNextSet(state)
+
+        next.setNumber shouldEqual 2
+      }
+    }
+
+    "a player stands while the other has not stood yet" should {
+      "mark the player as stood, switch turns and let the other player draw" in {
+        val p1 = Player("P1", playedCards = List(Card(10, Main))).withUpdatedScore
+        val state = GameState(p1, Player("P2"), activePlayer = 1)
+
+        val next = TextUI.step(state, PlayerAction.Stand, new Random(42))
+
+        next.player1.stood shouldBe true
+        next.activePlayer shouldEqual 2
+        next.lastMessage should include("P1 stands at 10.")
+        next.player2.playedCards should have size 1
+      }
+    }
+
+    "ending a turn at or under 20" should {
+      "switch to the other player when nobody has stood" in {
+        val p1 = Player("P1", playedCards = List(Card(5, Main))).withUpdatedScore
+        val state = GameState(p1, Player("P2"), activePlayer = 1)
+
+        val next = TextUI.step(state, PlayerAction.EndTurn, new Random(42))
+
+        next.activePlayer shouldEqual 2
+        next.lastMessage should include("P1 ended turn.")
+        next.player2.playedCards should have size 1
+      }
+
+      "stay on the active player and draw when the other player already stood" in {
+        val p1 = Player("P1", playedCards = List(Card(5, Main)), stood = true).withUpdatedScore
+        val p2 = Player("P2", playedCards = List(Card(4, Main))).withUpdatedScore
+        val state = GameState(p1, p2, activePlayer = 2)
+
+        val next = TextUI.step(state, PlayerAction.EndTurn, new Random(42))
+
+        next.activePlayer shouldEqual 2
+        next.lastMessage should include("P2 ended turn.")
+        next.player2.playedCards should have size 2
+      }
+    }
+
+    "player 2 reaches three sets" should {
+      "win the match" in {
+        val p1 = Player("P1", playedCards = List(Card(10, Main), Card(7, Main)), stood = true).withUpdatedScore
+        val p2 = Player("P2", setsWon = 2, playedCards = List(Card(10, Main), Card(9, Main))).withUpdatedScore
+        val state = GameState(p1, p2, activePlayer = 2)
+
+        val finished = TextUI.step(state, PlayerAction.Stand, new Random(42))
+
+        finished.player2.setsWon shouldEqual 3
+        finished.status shouldEqual GameStatus.MatchFinished(Some("P2"))
+      }
+    }
+
+    "running the interactive loop" should {
+      "terminate the match when quit is entered" in {
+        val out = new ByteArrayOutputStream()
+        Console.withIn(new StringReader("quit\n")) {
+          Console.withOut(new PrintStream(out)) {
+            TextUI.loop(GameState(Player("P1"), Player("P2")))
+          }
+        }
+
+        out.toString should include("Match finished!")
+      }
+
+      "report unknown commands and keep looping" in {
+        val out = new ByteArrayOutputStream()
+        Console.withIn(new StringReader("jump\nquit\n")) {
+          Console.withOut(new PrintStream(out)) {
+            TextUI.loop(GameState(Player("P1"), Player("P2")))
+          }
+        }
+
+        out.toString should include("Unknown command")
+        out.toString should include("Match finished!")
+      }
+
+      "move to the next set when the current set is finished" in {
+        val state = GameState(
+          Player("P1"),
+          Player("P2"),
+          status = GameStatus.SetFinished(Some("P1"), "P1 wins!")
+        )
+        val out = new ByteArrayOutputStream()
+        Console.withIn(new StringReader("quit\n")) {
+          Console.withOut(new PrintStream(out)) {
+            TextUI.loop(state)
+          }
+        }
+
+        out.toString should include("Set 1 finished: P1 wins!")
+        out.toString should include("Match finished!")
+      }
+    }
+
+    "running runGame" should {
+      "start a full match and terminate on quit without crashing" in {
+        val out = new ByteArrayOutputStream()
+        Console.withIn(new StringReader("quit\n")) {
+          Console.withOut(new PrintStream(out)) {
+            noException should be thrownBy runGame()
+          }
+        }
       }
     }
   }

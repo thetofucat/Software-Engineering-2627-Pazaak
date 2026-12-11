@@ -24,4 +24,17 @@ class MainDeckSpec extends AnyWordSpec:
 
       deck1 shouldEqual deck2
     }
+
+    "build the standard deck with the default Random when none is provided" in {
+      MainDeck.standard().size shouldEqual 40
+    }
+  }
+
+  "MainDeck.draw" should {
+    "draw a Main card using the default Random when none is provided" in {
+      val card = MainDeck.draw()
+
+      card.cardType shouldBe Main
+      card.value should (be >= 1 and be <= 10)
+    }
   }

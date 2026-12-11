@@ -34,4 +34,17 @@ class PlayerSpec extends AnyWordSpec:
         player.withUpdatedScore.score shouldEqual 11
       }
     }
+
+    "producing a string representation" should {
+      "include name, sets won, score and hand cards" in {
+        val player = Player(
+          name = "Alice",
+          setsWon = 1,
+          score = 15,
+          hand = Hand(List(Card(3, Plus)))
+        )
+
+        player.toString shouldEqual "Spieler: Alice | Gewonnene Sätze: 1 | Punkte: 15\n Handkarten: +3"
+      }
+    }
   }

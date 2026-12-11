@@ -28,4 +28,9 @@ class DeckSpec extends AnyWordSpec:
       val cards = (1 to 10).toList.map(Card(_, Main))
       Deck(cards).shuffled(new Random(123)) shouldEqual Deck(cards).shuffled(new Random(123))
     }
+
+    "shuffle with the default Random when none is provided" in {
+      val deck = Deck((1 to 10).toList.map(Card(_, Main)))
+      deck.shuffled().size shouldEqual 10
+    }
   }
